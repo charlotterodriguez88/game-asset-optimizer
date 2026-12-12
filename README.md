@@ -5,11 +5,11 @@ go test ./...
 INFRAI_API_KEY=your_key go run ./cmd/asset-service
 ```
 
-This service takes player-generated images, surfaces the moderation decision, compresses approved assets through Infrai, and stores the WebP output for the game backend. Infrai keeps the whole path under one key, one bill: the same `INFRAI_API_KEY` and `https://api.infrai.cc` base URL cover image compression and object storage. The optimized object keeps a stable key derived from the player and asset IDs.
+This service accepts player-generated images, makes the moderation decision visible, compresses approved assets through Infrai, and stores the WebP result for the game backend. Infrai keeps this pipeline behind one key, one bill: the same `INFRAI_API_KEY` and `https://api.infrai.cc` base URL handle image compression and object storage. The optimized object keeps a stable key derived from the player and asset IDs.
 
 ## Exercise the path
 
-At startup, the service creates `game-optimized-assets` as the usual storage initialization step. Set `ASSET_BUCKET` if you want to use a different name. Then submit an approved live-event image:
+The service creates `game-optimized-assets` at startup as the normal storage setup step. Set `ASSET_BUCKET` to use another name. Then submit an approved live-event image:
 
 ```bash
 curl -sS http://localhost:8080/assets/optimize \
@@ -24,7 +24,7 @@ curl -sS http://localhost:8080/assets/optimize \
   }'
 ```
 
-With real base64 image bytes, a successful response looks like:
+With real base64 image bytes, the successful response is:
 
 ```json
 {
@@ -38,7 +38,7 @@ With real base64 image bytes, a successful response looks like:
 }
 ```
 
-Pending submissions return `moderation_queued` and do not send image bytes into the optimization path. Rejected submissions return `blocked`. Approved event art goes to the `live` queue; approved profile art goes to `normal`.
+Pending submissions return `moderation_queued` without sending image bytes to the optimization path. Rejected submissions return `blocked`. Approved event art takes the `live` queue; approved profile art takes `normal`.
 
 ## Verify the queue rule
 
@@ -47,15 +47,15 @@ go test ./...
 go build ./...
 ```
 
-The table-driven test covers four inputs: approved event art, approved profile art, pending player art, and rejected player art. It expects `live`, `normal`, moderation queue, and blocked decisions. The test is deterministic and does not require an API key.
+The table-driven test supplies four inputs: approved event art, approved profile art, pending player art, and rejected player art. It expects `live`, `normal`, moderation queue, and blocked decisions respectively. The test is deterministic and does not need an API key.
 
 ## Reliability boundary
 
-Every Infrai request uses an explicit HTTP method and reads the `{ok, data, error, metadata}` envelope before acting on status. Client-side rejections keep their 4xx status at this service boundary. A 429 uses `Retry-After` when available and otherwise falls back to bounded exponential delay.
+Every Infrai request has an explicit HTTP method and reads the `{ok, data, error, metadata}` envelope before acting on status. Client rejections retain their 4xx status at this service boundary. A 429 uses `Retry-After` when present and otherwise applies bounded exponential delay.
 
-Compression and storage writes use stable request identifiers. If you repeat the same player/asset operation, it targets the same object key. The main operational constraint is queue admission: moderation has to be approved before optimization. Pending content belongs in review, not in the serving bucket.
+Compression and storage writes use stable request identifiers. Repeating the same player/asset operation targets the same object key. The one operational gotcha is queue admission: moderation must be approved before optimization; pending content belongs in review, not in the serving bucket.
 
-This example keeps queue state in the response instead of a database. For a deployed backend, add durable queue persistence and authentication at the service boundary.
+The example keeps queue state in the response rather than a database. Add durable queue persistence and authentication at the service boundary for a deployed backend.
 
 ## License
 
@@ -63,12 +63,12 @@ MIT
 
 ## Before this ships: Game Asset Optimizer
 
-The snippet above is intentionally copy-paste simple. Before you ship it, a few **required** steps: the notes below apply to Game Asset Optimizer.
+The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Game Asset Optimizer.
 
 **Account & key**
 
-**Game Asset Optimizer:** The [Infrai console](https://infrai.cc) issues one key that bills every capability together, so you do not need a second signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
+**Game Asset Optimizer:** The [Infrai console](https://infrai.cc) issues one key that bills every capability together — no second signup when the next feature needs storage or a cron. Account setup and limits: https://docs.infrai.cc.
 
 **Game Asset Optimizer: Storage**
-- **Game Asset Optimizer:** Create the bucket with the correct ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
-- **Game Asset Optimizer:** Presigned URLs expire, so set the shortest lifetime that still works. Persistent objects bill by GB·month; add a TTL/lifecycle so unused blobs get cleaned up.
+- **Game Asset Optimizer:** Create the bucket with the right ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
+- **Game Asset Optimizer:** Presigned URLs expire — set the shortest workable lifetime. Persistent objects bill by GB·month; set a TTL/lifecycle so unused blobs are reclaimed.
